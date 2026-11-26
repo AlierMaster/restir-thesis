@@ -1,0 +1,812 @@
+=== PAGE 1 ===
+第 35 卷 第 5 期 计算机辅助设计与图形学学报  Vo l . 3 5 No.5 
+2023 年 5 月 Journal of Computer-Aided Design & Computer Graphics May 2023 
+                    
+收稿日期 : 2021-11-23; 修回日期 : 2021-12-27. 基金项目 : 国家重大项目 (GJXM92579).  刘昊峰 (1996—), 男, 硕士研究生 , 主要
+研究方向为实时渲染 ; 陈健蔚 (1996—), 男, 硕士研究生 , 主要研究方向为实时渲染 ; 张建伟 (1981—), 男, 博士, 教授, 博士生导师 , 
+CCF 会员, 主要研究方向为计算机图形图像处理、 虚拟现实、 机器学习、 空中交通管制; 张严辞 (1975—), 男, 博士, 教授, 博士生导
+师, CCF 会员, 论文通信作者 , 主要研究方向为计算机图形学、并行绘制、虚拟现实、基于 GPU 的通用并行计算、 3D 游戏技术 . 
+ 
+基于时空重采样的实时随机光源裁剪 
+刘昊峰1,2), 陈健蔚1,2), 张建伟1,2), 张严辞1,2)*  
+1) (四川大学计算机学院   成都  610065)  
+2) (四川大学视觉合成图形图像技术国家重点学科实验室   成都  610065) 
+(yczhang@scu.edu.cn) 
+摘  要: 为了渲染含大量动态光源的动态场景 , 提出一种时空重采样算法 . 首先利用实时随机光源裁剪对光源进行
+重要性采样 , 生成重采样样本 ; 然后提出一种快速时空样本有效性判断方式 , 通过检查几何属性与可见性 , 避免错
+误选择重采样样本而引入误差 ; 最后通过重采样复用时空样本 , 依样本权重选择重要样本进行着色 , 提高样本质量 . 
+自建场景与 NVIDIA ORCA 场景的实验结果表明 , 所提算法能够取得较好的采样质量 , 通过修改空间重采样数可平
+衡该算法的耗时与渲染质量 , 使之具有一定的拓展性 ; 与实时随机光源裁剪算法相比 , 在相同采样数时该算法能够
+取得更高的渲染质量 , 而渲染质量相近时该算法耗时可减少 20%~40%. 
+关键词 : 多光源 ; 实时渲染 ; 时空重采样 ; 光线追踪  
+中图法分类号 : TP391.41      DOI: 10.3724/SP.J.1089.2023.19490 
+Spatiotemporal Resampling-Based Real-Time Stochastic Lightcuts 
+Liu Haofeng1,2), Chen Jianwei1,2), Zhang Jianwei1,2), and Zhang Yanci1,2)* 
+1) (College of Computer Science, Sichuan University, Chengdu  610065)  
+2) (National Key Laboratory of Fundamental Science on Synthetic Vision, Sichuan University, Chengdu  610065) 
+Abstract: This paper presented a spatiotemporal resampling algorithm for rendering dynamic scenes with 
+many dynamic lights. Firstly, performed importance samp ling by real-time stochastic  lightcuts to generate 
+resampling samples. Secondly, a fast algorithm to judge the validity of spatiotemporal samples is proposed, 
+which avoided errors due to wrong selection of re sampling samples by checking geometric properties and 
+visibility. Finally, resampled spatiotemporal samples and selected important samples by weight to improve 
+quality of samples. The experimental  results in self-building scenes and NVIDIA ORCA indicate that this 
+algorithm can achieve good sampling quality, and the time consuming and rendering quality of this algorithm 
+can be balanced by modifying the spatial resampling quantity to make it scalable. Compared with real-time 
+stochastic lightcuts algorithm, this algorithm can ach ieve higher rendering quality with same sample quantity 
+and reduces 20% to 40% sampling consum ption with similar rendering quality. 
+ 
+Key words: many lights; real-time rendering; spatiotemporal resampling; ray tracing 
+多光源场景的光照计算成本与光源数目成正
+比, 这使得多光源问题成为图形渲染领域的一大
+难点[1]. 一种可行的解决方式是使用加速结构辅助
+重要性采样 , 以降低计算所需要的光源数目 . 光源
+=== PAGE 2 ===
+第 5 期 刘昊峰 , 等: 基于时空重采样的实时随机光源裁剪  761  
+ 
+     
+      
+裁剪[1]以二叉树组织光源 , 通过遍历光源树的形式
+进行光源重要性采样 . 早期的光源裁剪算法是离
+线进行的 [1-4] , 故可以使用精细的加速结构 ; 但在
+实时渲染中 , 使用复杂的加速结构必然影响效率 , 
+实时随机光源裁剪算法 [5] 通过快速构建光源树使
+算法效率达到实时 . 作为代价 , 降低了加速结构的
+精度 , 使得实时随机光源裁剪算法的采样质量不
+高, 因此需要较多的采样数才能达到较好的渲染
+效果.  
+重采样是渲染领域的常用方法 [6]. 利用重采样
+算法在重要性采样结果中依样本权重进行采样 , 
+可有效地降低选择低质量样本的概率 . Bitterli 等[6]
+利用重采样算法 , 在粗糙的重要性采样结果上复用
+时空间的样本, 实现了实时动态多光源直接光照 . 
+本文提出一种多光源算法 , 能够以较低采样
+数实时渲染多光源场景的直接光照 . 本文利用实
+时随机光源裁剪对光源进行重要性采样 , 为提高
+实时随机光源裁剪采样的质量 , 对实时随机光源
+裁剪的样本进行重采样 ; 为避免额外生成样本影
+响效率 , 利用时空邻域内着色点的相似性复用时
+空样本 , 通过上一帧对应像素与邻近像素提供额
+外样本, 依权重随机选择更重要的光源样本 ; 通过
+调整空间重采样数目 , 使算法具有一定的可拓展
+性. 为了提高重采样的准确性 , 提出一种快速判断
+重采样样本是否有效的算法 . 
+1  相关工作  
+1.1  多光源算法  
+矩阵行列采样算法 [7] 构建采样点 -光源矩阵 , 
+并使用阴影映射高效计算光照 . 分块着色 [8]和聚类
+着色被用于实时渲染多光源场景 [9]. Estevez 等[10]
+提出基于自适应分裂树的重要性采样算法 , 通过
+细分包围体层级结构 (bounding volume hierarchy, 
+BVH)提升采样效率 ; Moreau 等[11], Haines 等[12] 使
+用 2 层 BVH 加速光源重要性采样 ; Yuksel 等[13] 使
+用多个层级的均匀网格作为代理 , 渲染含有大量
+点光源的场景 ; Lin 等[14] 对文献 [13]进行拓展 , 实
+现了在 GPU 中高效、并行生成代理 . 
+1.2  光源裁剪算法  
+光源裁剪算法 [1]以二叉树组织光源 , 通过遍历
+光源树进行光源采样 . Walter 等[2]提出多维光源裁
+剪算法, 用于渲染运动模糊、 景深等不同的视觉效
+果; 双向光源裁剪算法 [3] 通过添加额外虚拟点传
+感器减少着色结果偏差 ; 随机光源裁剪算法 [4] 在
+裁剪中随机选择光源而非使用代表光源 , 消除了
+原始光源裁剪算法中的采样相关性 ; Lin 等[5]提出
+一种快速光源树构建算法 , 实现实时随机光源裁
+剪; Pantaleoni [15] 提出强化光源裁剪学习算法 , 在
+选择裁剪时考虑可见性 . 光源裁剪算法亦可与立即
+辐射度算法 [16]结合, 适用于解决全局光照问题 [17]. 
+Laurent 等[17] 提出前向光源裁剪算法 , 利用曲面细
+分和几何着色器生成多尺度的辐射亮度缓存 . 
+1.3  重采样算法  
+重采样算法可解决多种渲染问题 [6], 如环境光
+照[18] 、直接光照 [19] 、全局光照 [20] 等. Bitterli 等[6]
+提出基于时空复用的蓄水池重采样算法 , 在不建
+立加速结构的前提下实现了动态多光源实时直接
+光照; Nabata 等[21] 则在双向路径跟踪中引入二阶
+段重采样算法以提升渲染质量 ; Deng 等[22] 对入射
+辐射率分布函数以及相位函数进行重采样 , 辅助
+渲染半透明材质 . 
+2  本文算法  
+2.1  概  述 
+在多光源场景中 , 对光源进行重要性采样可
+以有效地减少光照计算所需光源数 , 而光源加速
+结构可以有效地加快光源重要性采样 . 实时随机
+光源裁剪算法提出一种快速构建加速结构的算法 , 
+将光源按莫顿编码进行排序 , 相邻光源两两合并
+形成光源树 ; 由于仅使用莫顿编码进行合并 , 忽略
+了相邻光源的实际空间距离 , 该算法构建的加速
+结构较为粗糙 , 导致重要性采样的结果不佳 , 着色
+时, 需要使用较多的样本数目以保证渲染质量 . 
+通常, 场景中的着色点在时空邻域内具有相似
+性, 同一光源对于邻近着色点的着色结果也具有相
+似性. 所以, 某着色点的重要性采样结果, 对于该着
+色点的邻近着色点依旧可以认为是有效采样 . 通过
+复用时间邻域与空间邻域的样本 , 可以在不额外生
+成样本的前提下提高着色点的样本数目 , 从而弥补
+粗糙加速结构带来的采样误差 . 本文使用重采样算
+法复用时空邻域内的样本 , 依权重随机选择最终的
+着色样本, 在保证算法效率的前提下提高渲染质量. 
+引入时空重采样必须考虑其带来的额外开销 . 
+在时空重采样过程中 , 需要计算每个样本的权重 , 
+为了提高计算效率 , 本文的权重仅包含光源强度、
+光源方向以及光源距离 , 而非进行光照计算 . 在着
+色过程中 , 可见性判断也是一项重要的开销 , 为了
+保证时空重采样的效率 , 本文在重采样过程中不
+=== PAGE 3 ===
+762 计算机辅助设计与图形学学报  第 35 卷 
+ 
+     
+      
+会发射阴影光线判断可见性 . 
+为了高效、 稳定地渲染动态多光源场景, 本文
+需要解决以下问题 . 
+(1) 进行时空重采样 . 如图 1 中 Step3 和 Step4
+所示 , 时间重采样依靠运动向量获取上一帧相同
+着色点的采样结果 , 空间重采样则随机选取当前
+帧邻近着色点的样本 , 分别计算所有样本的权重 , 
+使用重采样依权重随机选择样本 , 用于最终光照
+计算. 通过调节空间重采样数 , 还可以平衡算法的
+效率与质量 . 
+(2) 消除复用邻域样本产生的相关性 . 邻域间
+存在相关性 , 使采样结果存在相关性 , 而该相关性
+可能导致光照结果出现错误的阴影 . 为此, 本文在
+重采样过程中不选取最 “重要”的样本, 而是依权重
+随机选择， 并详细讨论了随机性对光照结果的影响. 
+(3) 判断样本的有效性 . 时空邻域中的着色点
+并非都具有相似性 , 对于几何复杂的区域 , 空间相
+邻着色点的样本可能已不再有效 ; 同时, 由于重采
+样过程中并未考虑可见性 , 因此参与重采样的样
+本可能拥有完全不同的可见性 . 忽略几何信息与
+可见性的差异 , 会为结果引入新的误差 . 为此, 本
+文提出一种样本有效性判断算法 . 
+ 
+ 
+ 
+图 1  本文算法流程图  
+ 
+2.2  重采样算法  
+对于重要性采样结果 {}12,,, nx xx x= … , 其目
+标概率密度函数为 ()ˆpx , 生成这些样本所使用的
+分布为 ()px , 则在重采样中 , ix 的权重为  
+() ( )()ˆ ii ipxwx px= . 
+本文利用实时随机光源裁剪生成重要性采样
+结果 , 在生成时可同时得到对应的概率密度函数 , 
+即 p . 而 ()ˆpx 应正比于光源对着色点的光照贡献 , 
+本文在重采样权重计算时不考虑可见性影响 , 则
+理论上 () ( )ˆ ,c o sii i ipL l f x L θ=· · ; 其中 , iL 表示光
+源, il 表示光源的光照强度 , ( ),iif xL 表示光源 iL
+与着色点的双向反射分布函数 , cosθ 则表示光源
+方向与着色点法线的夹角余弦值 . 则本文的重采
+样权重为  
+ 
+() () (),c o sii ii ilf x LwL pL θ··= .
+ 
+ 
+通常 , 重采样需要首先生成一组重要性采样
+样本, 并储存样本 ; 然后遍历这些样本 , 计算样本
+权重. 这种方式既增加存储空间消耗 , 也影响算法
+的效率 . 为此, 本文采用流式重采样算法 , 无需存
+储所有样本 , 除重采样结果外 , 只需额外存储累计
+权重 sumw . 将当前重采样结果记为 sL , 累计至 iL
+的权重为 sumiw , 则本文使用随机数 r 判断是否用
+iL 替代当前的 sL , 公式为 
+=== PAGE 4 ===
+第 5 期 刘昊峰 , 等: 基于时空重采样的实时随机光源裁剪  763  
+ 
+     
+      
+ 
+()
+s sum
+s
+,  if 
+,  otherwise
+i
+i i
+wLLrL w
+L
+■ <|=■
+|■
+ 
+(1) 
+使用流式重采样选择样本的概率与一般重采
+样相同, 其计算公式为  
+ 
+() () ()
+s
+ss
+1sum sum sum
+1
+n
+k
+L ik n
+ki
+wL wL wLp
+ww w =+
+■■
+=- = ||||■■Π .
+ 
+ 
+经过 n 个样本的重采样后 , sL 的概率密度函
+数已发生改变 , 需要进行调整 , 其计算公式为  
+ 
+() ()()sss
+sum
+n
+pL wL npL
+w
+· ·' =
+ 
+(2) 
+2.3  时空复用  
+进行重采样需要一定样本数量支持 , 若只由
+实时随机光源裁剪算法生成样本 , 则会产生大量
+开销, 严重影响效率 . 由于在时空邻域上的着色点
+具有相似性 , 本文选择使用时空邻域上其他着色
+点的样本作为当前着色点的重采样样本 . 
+2.3.1  时间复用  
+使用上一帧的信息辅助当前帧的光照计算是
+渲染领域的常用方法 . 利用运动向量可以获取上
+一帧对应位置着色点的样本 , 若上一帧的对应着
+色点不在屏幕空间内 , 则跳过时间复用步骤 . 在实
+际权重计算时 , 由于光源树节点代表某一区域 , 因
+此并不需要精确的光照计算也可以满足重采样的
+需求, 光源 iL 的目标概率密度函数计算公式为  
+ 
+() 2
+cosˆ ii lpL d θ·= .
+ 
+ 
+其中 , il 表示光照强度 ; cosθ 表示光源方向与着
+色点法线的夹角余弦值 ; d 表示光源与着色点的
+距离. 计算当前帧样本权重 ( )curwL 与上一帧样本
+权重 ( )prewL 后, 进行重采样的计算 , 公式为 
+ 
+()
+() ()
+pre
+pre
+s pre cur
+cur
+,  if 
+,  otherwise
+wL
+LrL wL wL
+L
+■
+| <|= +■
+|
+|■
+ 
+(3) 
+时间复用后, 按照式(2)调整 sL 的概率密度函数. 
+2.3.2  空间复用  
+屏幕空间内相近的着色点具有一定的相似性 , 
+故空间邻域内的着色点样本也可作为重采样的样
+本. 与时间邻域不同 , 一个着色点的空间邻域内会
+有多个着色点 , 且空间邻域的大小也不确定 . 本文
+的空间复用在目标着色点半径 30 个像素的范围内
+(半径过大会降低着色点间的相似性 , 过小则可能
+因相关性产生走样 [6]), 随机选择 N 个着色点的样
+本. 得益于流式重采样的可拓展性 , 通过改变 N
+可以调节空间复用的开销与质量 . 
+空间复用过程中 , 依次随机采样邻域内的其
+他着色点的样本 , 并按照第 2.2 节进行流式重采样 , 
+遍历所有样本之后 , 更新 sL 的概率密度函数 . 
+2.4  重采样的随机性  
+重采样需要遍历所有样本 , 理论上可以选取
+所有样本中权重最高的样本作为最终着色光源 . 
+但如前文所述 , 相邻的着色点具有相似性 , 同一光
+源对某一区域着色点的光照贡献相近 , 单纯使用
+“最重要 ”的样本会导致某一区域内的采样结果相
+同, 增加采样结果的相关性 . 同时, 在计算权重时
+完全忽略可见性的影响 , 会导致权重高的样本可
+能因为被遮挡而对最终光照毫无贡献 . 此时, 如果
+不随机选择样本 , 可能导致某一区域内所有着色
+点的样本均为无效样本 , 产生错误的阴影 , 如图 2
+所示. 因此, 本文的重采样算法依权重随机选择样
+本, 可以有效地避免错误阴影问题 . 
+ 
+    
+  
+a. 无随机性               b .  引入随机性  
+ 
+图 2  随机性对渲染结果的影响  
+ 
+3  样本有效性判断  
+本节提出一种判断时空邻域内的样本是否有
+效的算法 . 为保证本文算法的效率 , 在进行重采样
+时, 本文复用了时空邻域内的样本 . 这是基于时空
+邻域内的着色点具有相似性的假设 , 但是, 由于实
+际场景的复杂性 , 很可能出现某一区域内的着色
+点差异过大的情况 , 此时如果继续复用样本 , 那么
+会带来较大的误差 , 因此需要判断样本的有效性 ; 
+同时, 该有效性判断的开销需尽量小 , 以减少对算
+法效率的影响 . 
+3.1  空间有效性  
+着色点在空间上的差异来自物体几何属性 . 
+=== PAGE 5 ===
+764 计算机辅助设计与图形学学报  第 35 卷 
+ 
+     
+      
+对于凹凸不平的表面 , 着色点之间的法线会有巨
+大的差异 , 导致同一光源对邻近着色点的贡献不
+同. 而如果物体的几何差异进一步增大 , 则可能使
+得邻近着色点对光源的可见性发生剧烈变化 , 即
+复用样本对当前着色点不可见 . 
+针对法线差异引起的光源贡献差异 , 本文在
+空间复用时对比当前着色点与复用着色点的法线
+夹角余弦 , 当夹角余弦小于设定阈值时 , 舍弃该着
+色点的样本 . 可见性的判断更为困难 , 准确的可见
+性判断需要发射额外的阴影光线 , 但这将严重影
+响算法效率 , 因此本文选择使用屏幕空间环境光
+遮蔽(screen space ambient occlusion, SSAO) 来近似
+判断可见性 . SSAO 可以粗略地表示着色点被遮蔽
+的情况, 本文使用其修正空间复用的半径 , 对于遮
+蔽高的着色点减少复用半径 , 选取更近的着色点 . 
+为了避免第 2.3.2 节提到的走样 , 本文设置了最小
+半径. 
+3.2  时间有效性  
+由于本文在时间邻域上的复用样本由运动向
+量得出 , 复用的着色点与当前着色点可以认为是
+世界空间中的同一个点 , 因此二者的几何差异可
+以忽略 , 时间样本的有效性只与可见性差异相关 . 
+与空间邻域不同 , 时间邻域上存储的是上一帧最
+终用于着色的样本 , 可以利用最终着色时发射的阴
+影光线判断可见性 , 修改不可见样本的 p , 公式为 
+ 
+() () ss ,  if visible .,         otherwisepLpL ■=■∞■  
+本文时空重采样算法步骤如下 . 
+输入 . 上一帧样本 pL , 由实时随机光源裁剪
+生成的样本 cL , 空间复用数 N . 
+输出. 用于着色的光源 oL . 
+Step1. 将 sL 初始化为 cL . 
+Step2. 进行时间复用 : 
+  Step2.1. 计算上一帧对应的像素位置 , 若超出屏
+幕范围 , 则中断时间复用 ;  
+  Step2.2. 按式(3)进行时间重采样 , 更新 oL ; 
+  Step2.3. 按式(2)调整概率密度函数 . 
+Step3. 进行 N 次空间复用 : 
+  Step3.1. 根据 SSAO 计算空间复用半径 ; 
+  Step3.2. 选取空间复用样本像素位置 ; 
+  Step3.3. 测试法线差异 , 若不满足 , 则跳过当前
+样本; 
+  Step3.4. 按式(1)进行空间重采样 , 更新 oL . 
+Step4. 按式(2)调整概率密度函数 . 
+4  实验结果及分析  
+本文在多个含有多光源的场景下进行实验 , 
+对本文算法的各个 Pass 进行分析 , 同时与实时随
+机光源裁剪算法进行效率与效果的对比 . 实验环
+境为: NVIDIA RTX 2060, AMD R5 3600, 内存大
+小为 16 GB. 本文基于 Falcor 渲染框架 [23] 实现了本
+文算法及对比算法 , 并使用 SVGF 算法[24] 对光线
+追踪结果进行滤波 . 
+本文实验使用的 NVIDIA ORCA 场景参数如
+下: 广场场景 (Square) 光源数量为 89 638, 科技场
+景(ZeroDay) 光源数量为 10 965, 街角场景 (Bistro)
+光源数量为 20 638. 自建场景参数如下 : 会议室场
+景(Conference Room) 光源数量为 80 640, 康奈尔盒
+场景(Cornell Box) 光源数目为 12 146. 
+本文所有实验结果以 1 920 1 080× 的分辨率进
+行渲染. 除特别标注外 , 实验中测量的采样时间均
+是重建加速结构、光源采样以及光线跟踪所需时间
+之和. 本文算法采样时间还包含计算 SSAO 与时空
+重采样时间 , 本文算法与对比算法测量时间均未
+包括 G-Buffer 生成和 SVGF 滤波等时间 , 并使用均
+方根误差 (root mean square error, RMSE) 、峰值信噪
+比(peak signal to noise ratio, PSNR) 和结构相似性
+(structural similarity, SSIM) 对渲染质量进行评估 . 
+4.1  算法着色结果对比  
+为了验证本文算法的效率与质量 , 与实时随
+机光源裁剪算法进行如下实验 . 
+(1) 算法效率与质量对比 . 为了验证算法的正
+确性 , 本文在多个场景对比了实时随机光源裁剪
+算法与本文算法 , 实验中, 2 种算法均使用相同的
+完美二叉树作为加速结构 . 本文通过调节发射阴
+影光线的数目和空间重采样数调整算法的效率与
+质量, 表 1 所示为在 4 个不同场景下 , 在渲染质量
+接近时, 2 种算法采样时间的对比 . 从表 1 可以看
+出, 得到相近质量的渲染结果时 , 本文算法所需的
+采样时间更短 . 这是由于以简单莫顿编码排序构
+建的二叉树过于粗糙 , 实时随机光源裁剪算法的
+采样质量较低 , 需要更多的采样数 ; 而本文算法使
+用时空重采样算法提高了采样质量 , 使得需要的
+采样数减少 , 从而减少采样时间 . 
+此外, 本文还通过调整参数 , 对比 2 种算法在
+相似采样时间下的渲染质量 . 从表 2 可以看出 , 在
+相近的采样时间下 , 本文算法的渲染质量优于实
+时随机光源裁剪算法 . 这是由于本文算法引入
+SSAO 与时空重采样 , 使采样质量增加 , 证明了本
+=== PAGE 6 ===
+第 5 期 刘昊峰 , 等: 基于时空重采样的实时随机光源裁剪  765  
+ 
+     
+      
+文算法能够以低采样数达到高质量的渲染结果 ; 
+同时 , 也说明引入时空重采样的额外开销可以被
+减少的采样数抵消 . 
+(2) 采样质量对比 . 表 3 所示为只发射一根阴
+影光线的情况下 , 本文算法与实时随机光源裁剪
+算法的渲染质量以及采样结果 . 可以看出 , 进行时
+空重采样后 , 本文算法可以选取更多有贡献的样
+本, 优于实时随机光源裁剪算法 . 
+ 
+表 1  渲染质量相近时 2 种算法采样时间、 PSNR 和 SSIM 对比 
+算法 
+场景 
+Conference Room ZeroDay Bistro Square 
+准确值  
+ 
+  
+本文 
+  
+  
+耗时: 48.52  ms 
+RMSE: 0.039 
+PSNR: 28.176  dB 
+SSIM: 0.907  
+耗时: 11.52  ms 
+RMSE: 0.051 
+PSNR: 25.901  dB 
+SSIM: 0.879  
+耗时: 16.08  ms 
+RMSE: 0.039 
+PSNR: 28.141  dB 
+SSIM: 0.832  
+耗时: 18.14  ms 
+RMSE: 0.116 
+PSNR: 18.725  dB 
+SSIM: 0.386  
+实时随机  
+光源裁剪 [5] 
+  
+  
+耗时: 60.18  ms 
+RMSE: 0.039 
+PSNR: 28.143  dB 
+SSIM: 0.908  
+耗时: 18.87  ms 
+RMSE: 0.051 
+PSNR: 25.852  dB 
+SSIM: 0.881  
+耗时: 19.73  ms 
+RMSE: 0.039 
+PSNR: 28.175  dB 
+SSIM: 0.832  
+耗时: 31.06  ms 
+RMSE: 0.117 
+PSNR: 18.603  dB 
+SSIM: 0.387  
+ 
+ 
+表 2  采样时间相近时 2 种算法渲染 RMSE, PSNR 和 SSIM 对比 
+算法 Conference Room  Bistro  Cornell Box  Square  
+准确值  
+ 
+  
+本文 
+  
+  
+耗时: 48.52  ms 
+RMSE: 0.039 
+PSNR: 28.176  dB 
+SSIM: 0.907  
+耗时: 17.52  ms 
+RMSE: 0.033 
+PSNR: 29.568  dB 
+SSIM: 0.857  
+耗时: 50.03  ms 
+RMSE: 0.035 
+PSNR: 29.003  dB 
+SSIM: 0.976  
+耗时: 18.14  ms 
+RMSE: 0.116 
+PSNR: 18.725  dB 
+SSIM: 0.386  
+实时随机  
+光源裁剪 [5] 
+  
+  
+耗时: 45.44  ms 
+RMSE: 0.040 
+PSNR: 27.980  dB 
+SSIM: 0.907  
+耗时: 19.91  ms 
+RMSE: 0.035 
+PSNR: 29.098  dB 
+SSIM: 0.857  
+耗时: 56.87  ms 
+RMSE: 0.041 
+PSNR: 27.657  dB 
+SSIM: 0.976  
+耗时: 21.76  ms 
+RMSE: 0.118 
+PSNR: 18.554  dB 
+SSIM: 0.375  
+ 
+=== PAGE 7 ===
+766 计算机辅助设计与图形学学报  第 35 卷 
+ 
+     
+      
+表 3  2 种算法不同场景采样的 RMSE 对比 
+场景 准确值  本文 实时随机光源裁剪 [5]
+Conference 
+Room 
+ 
+ 
+RMSE: 0.437 
+RMSE: 0.473 
+RMSE:0.479 
+RMSE: 0.555 
+ZeroDay 
+ 
+ RMSE: 0.275 
+RMSE: 0.224 
+RMSE: 0.327 
+RMSE: 0.242 
+Bistro 
+ 
+ RMSE: 0.258 
+RMSE: 0.216 
+RMSE: 0.269 
+RMSE: 0.225 
+ 
+(3) 渲染遍分析 . 表 4 所示为 Bistro 场景中, 
+本文算法与实时随机光源裁剪算法在发射一根阴
+影光线时各渲染遍的耗时 . 可以看出 , 时空重采样
+的额外耗时约为采样时间的 50%, 在相同采样数
+时, 本文算法效率并无优势 , 但当需要发射多根阴
+影光线时 , 本文算法能够减少所需采样数 , 在效率
+上优于实时随机光源裁剪 . 值得注意的是 , 本文算
+法的光线追踪耗时略长 , 这是因为该算法进行了
+时间有效性判断 . 
+ 
+ 表 4  2 种算法各个渲染遍耗时      m s  
+渲染遍  本文 实时随机光源裁剪 [5]
+G-Buffer 4.76 4.71 
+SSAO 0.49  
+光源树构建  0.41 0.40 
+采样 5.39 5.33 
+时空重采样  2.61  
+光线追踪  2.24 1.92 
+SVGF 滤波 7.42 7.42 
+总计 23.32 19.80 
+ 
+4.2  有效性分析  
+为了证明所选有效性判断条件的正确性 , 本
+文对每个有效性判断条件进行了单独实验 , 如图 3
+所示. 表 5 所示为所有条件的综合实验 , 其中, 蓝
+色图片为渲染结果与准确值的 1L 距离可视化 . 有
+效性判断虽然会在一定程度上降低算法效率 , 但
+可以提高渲染质量 . 对于几何复杂的区域 , 如表 5 
+Bistro 场景的红框区域中 , 空间几何变化复杂 , 空
+间邻域的相似性较低 , 若不进行有效性判断 , 则极
+易选取到实际光照贡献低的样本 . 而对于靠近光
+源的区域 , 如表 5 Conference Room 场景的红框区
+域中 , 光源上的发光面片对于着色点的权重均较
+大, 但由于可见性不同 , 实际上只有面向着色点的
+一半发光面片有光照贡献 , 若不进行有效性判断 , 
+则会出现明显的误差 .  
+ 
+ 
+  
+a. 引入法线判断              b .  无法线判断  
+ 
+  
+c. 引入 S S A O                d .  无 SSAO 
+ 
+  
+e. 进行时间有效性判断       f .  无时间有效性判断  
+ 
+图 3  各有效性判断条件对渲染结果的影响  
+耗时: 11.52  ms RMSE: 0.051 耗时: 10.37  ms RMSE: 0.052
+耗时: 11.52  ms RMSE: 0.051 耗时: 10.06  ms RMSE: 0.052
+耗时: 28.02  ms RMSE: 0.032 耗时: 26.72  ms RMSE: 0.034
+=== PAGE 8 ===
+第 5 期 刘昊峰 , 等: 基于时空重采样的实时随机光源裁剪  767  
+ 
+     
+      
+表 5  本文算法是否进行有效性判断的采样时间和 RMSE 对比 
+场景 准确值  进行有效性判断  无有效性判断   
+Conference 
+Room 
+  
+  
+  
+  
+耗时: 48.52  ms 
+RMSE: 0.039 
+  
+  
+  
+  
+耗时: 41.72  ms 
+RMSE: 0.111 
+ZeroDay 
+  
+  
+  
+  
+耗时: 11.52  ms 
+RMSE: 0.051 
+  
+  
+  
+  
+耗时: 9.90  ms 
+RMSE: 0.054 
+Bistro 
+  
+  
+  
+  
+耗时: 28.04  ms 
+RMSE: 0.033 
+  
+  
+  
+  
+耗时: 24.55  ms 
+RMSE: 0.044 
+ 
+4.3  空间重采样数分析  
+为了验证本文算法能够适应多种渲染效率与
+质量 , 对比了不同空间重采样数 N 在不同场景的
+渲染效率与质量 , 如表 6 所示 , 其中所有场景  
+ 
+表 6  本文算法在不同空间重采样数的采样时间、 RMSE, PSNR 和 SSIM 对比 
+场景 准确值  
+空间重采样数
+1 4 8 
+Bistro 
+ 
+ 
+耗时: 15.58  ms 
+RMSE: 0.040 
+PSNR: 28.011  dB 
+SSIM: 0.823 
+耗时: 17.10  ms 
+RMSE: 0.039 
+PSNR: 28.201  dB 
+SSIM: 0.831 
+耗时: 20.31  ms 
+RMSE: 0.039 
+PSNR: 28.263  dB 
+SSIM: 0.834 
+Conference 
+Room 
+ 
+ 
+耗时: 22.36  ms 
+RMSE: 0.041 
+PSNR: 27.718  dB 
+SSIM: 0.901 
+耗时: 27.92  ms 
+RMSE: 0.040 
+PSNR: 27.991  dB 
+SSIM: 0.905 
+耗时: 33.02  ms 
+RMSE: 0.039 
+PSNR: 28.082  dB 
+SSIM: 0.906 
+Square 
+ 
+ 
+耗时: 17.11  ms 
+RMSE: 0.117 
+PSNR: 18.659  dB 
+SSIM: 0.379 
+耗时: 18.52  ms 
+RMSE: 0.116 
+PSNR: 18.725  dB 
+SSIM: 0.386 
+耗时: 20.18  ms 
+RMSE: 0.115 
+PSNR: 18.742  dB 
+SSIM: 0.389 
+ 
+=== PAGE 9 ===
+768 计算机辅助设计与图形学学报  第 35 卷 
+ 
+     
+      
+均使用一根阴影光线 . 可以看出 , 随着时空重采样
+数的增加 , 渲染的耗时与质量也同步提高 , 这是因
+为增加重采样的样本数目 , 能够提高选择高贡献
+光源的概率 , 并得到更加准确的概率分布函数 . 该
+实验也证明 , 通过调节空间重采样数 , 可以有效地
+调节本文算法的质量与效率 . 
+5  结  语 
+本文提出一种支持动态光源与场景的多光源
+算法 , 利用时空重采样算法提高实时随机光源裁
+剪的采样质量 , 并使用有效性判断选择合适的重采
+样样本. 本文工作尚有不足, 可以从以下方面改进. 
+(1) 改进光源树构建方式 . 实时随机光源裁剪
+采样质量低的原因在于加速结构不准确 , 改进光
+源树的构建方式才能从根本解决采样质量问题 ; 
+(2) 在节点中增加光源方向信息 . 当前光源树
+中的节点只保留了光源强度信息 , 但对于某些光
+源其方向性也同样重要 , 应在节点加入方向性 , 以
+提高采样质量 . 
+参考文献 (References):  
+[1] Walter B, Fernandez S, Arbree A, et al . Lightcuts: a scalable 
+approach to illumination[J]. AC M Transactions on Graphics, 
+2005, 24(3): 10981107 
+[2] Walter B, Arbree A, Bala K, et al. Multidimensional lightcuts[J]. 
+ACM Transactions on Graphics, 2006, 25(3): 10811088 
+[3] Walter B, Khungurn P, Bala K. Bidirectional lightcuts[J]. ACM 
+Transactions on Graphics, 2012, 31(4): Article No.59 
+[4] Yuksel C. Stochastic lightcuts[C] //Proceedings of the Confer-
+ence on High-Performance Graphics. Aire-la-Ville: 
+Eurographics Association Press, 2019: 27-32 
+[5] Lin D Q, Yuksel C. Realtime stochastic lightcuts[J]. Proceed-
+ings of the ACM on Computer Graphics and Interactive Tech-
+niques, 2020, 3(1): Article No.5 
+[6] Bitterli B, Wyman C, Pharr M, et al. Spatiotemporal reservoir 
+resampling for realtime ray traci ng with dynamic direct light-
+ing[J]. ACM Transactions on Graphics, 2020, 39(4): Article 
+No.148 
+[7] Hašan M, Pellacini F, Bala K. Matrix rowcolumn sampling for 
+the manylight problem[J]. ACM Transactions on Graphics, 
+2007, 26(3): 26.1-26.10 
+[8] Olsson O, Assarsson U. Tiled shading[J]. Journal of Graphics, 
+GPU, and Game Tools, 2011, 15(4): 235251 
+[9] AkenineMöller T, Haines E, Hoffman N, et al . Realtime ren-
+dering (4th edition)[M]. Massachusetts: A K Peters/CRC Press,  
+2018: 491 
+[10] Estevez A C, Kulla C. Importance sampling of many lights with 
+adaptive tree splitting[J]. Proceed ings of the ACM on Comput-
+er Graphics and Interactive Techniques, 2018, 1(2): Article 
+No.25 
+[11] Moreau P, Pharr M, Clarberg P. Dynamic manylight sampling 
+for realtime ray tracing[C] //Proceedings of the Conference on 
+High-Performance Graphics. Aire -la-Ville: Eurographics Asso-
+ciation Press, 2019: 21-26 
+[12] Haines E, AkenineMöller T. Ray tracing gems[M]. New York: 
+Apress, 2019: 255-283 
+[13] Yuksel C, Yuksel C. Lighting grid hierarchy for selfilluminating 
+explosions[J]. ACM Transac tions on Graphics, 2017, 36(4): 
+Article No.110 
+[14] Lin D Q, Yuksel C. Realtime rendering with lighting grid hier-
+archy[J]. Proceedings of the ACM on Computer Graphics and 
+Interactive Techniques, 2019, 2(1): Article No.8 
+[15] Pantaleoni J. Importance sampling of many lights with rein-
+forcement lightcuts learning[OL ]. [2021-11-23]. https://arxiv. 
+org/abs/1911.10217v1 
+[16] Keller A. Instant radiosity[C] //Proceedings of the 24th Annual 
+Conference on Computer Graphics and Interactive Techniques. 
+New York: ACM Press, 1997: 4956 
+[17] Laurent G, Delalandre C, de LA RIVIÈRE G, et al . Forward 
+light cuts: a scalable approach to real-time global illumina-
+tion[C] //Proceedings of Comput er Graphics Forum. Hoboken: 
+Wiley Online Library Press, 2016: 79-88 
+[18] Burke D, Ghosh A, Heidrich W. Bidirectional importance sam-
+pling for illumination from envi ronment maps[M] //Barzel R. 
+ACM SIGGRAPH 2004 Sketches. New York: ACM Press, 
+2004: 112 
+[19] Cline D, Egbert P K, Talbot J F, et al . Two stage importance 
+sampling for direct lighting[C] //Proceedings of the 17th 
+Eurographics Conference on Rendering Techniques. 
+Aire-la-Ville: Eurographics Association Press, 2006: 103-113 
+[20] Talbot J F, Cline D, Egbert P. Importance resampling for global 
+illumination[C] //Proceedings of  the 16th Eurographics Con-
+ference on Rendering Techniques. Aire-la-Ville: Eurographics 
+Association Press, 2005: 139-146 
+[21] Nabata K, Iwasaki K, Dobashi Y . Two-stage resampling for bi-
+directional path tracing with multiple light sub-paths[C] 
+//Proceedings of Computer Gra phics Forum. Hoboken: Wiley 
+Online Library, 2020: 219-230 
+[22] Deng H, Wang B B, Wang R, et al . A practical path Guiding 
+method for participating media[ J]. Computational Visual Me-
+dia, 2020, 6(1): 37-51 
+[23] Benty N, Yao K H, Clarberg P, et al . The falcor rendering 
+framework[OL]. [ 2021-11-23]. https://github.com/NVIDIA 
+GameWorks/Falcor 
+[24] Schied C, Kaplanyan A, Wyman C, et al . Spatiotemporal 
+varianceguided filtering: realti me reconstruction for pathtraced 
+global illumination[C] //Proceedings of High Performance 
+Graphics. New York: ACM Press, 2017: 112 
+ 
+ 
